@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Premium Fitness Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: rgba(255,255,255,0.03);
+    --surface2: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.08);
+    --text: #f0f4f8;
+    --muted: rgba(240,244,248,0.45);
+    --accent: #00ffa3;
+    --accent2: #00cfff;
+    --accent3: #a855f7;
+    --danger: #ff4d6d;
+    --warn: #ffb703;
+    --glow: 0 0 40px rgba(0,255,163,0.15);
+    --glow2: 0 0 40px rgba(0,207,255,0.15);
+    --radius: 20px;
+    --radius-sm: 12px;
+    --font: 'Outfit', sans-serif;
+    --mono: 'Space Mono', monospace;
+    --progress-hue: 160;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: --progress-hue 2s;
+  }
+
+  /* ── AMBIENT BACKGROUND ── */
+  #ambient {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.18;
+    animation: floatOrb 12s ease-in-out infinite;
+  }
+  .orb1 { width:600px; height:600px; background:#00ffa3; top:-200px; left:-150px; animation-delay:0s; }
+  .orb2 { width:500px; height:500px; background:#00cfff; bottom:-150px; right:-100px; animation-delay:-4s; }
+  .orb3 { width:400px; height:400px; background:#a855f7; top:40%; left:40%; animation-delay:-8s; }
+
+  @keyframes floatOrb {
+    0%,100% { transform: translate(0,0) scale(1); }
+    33% { transform: translate(30px,-40px) scale(1.05); }
+    66% { transform: translate(-20px,30px) scale(0.95); }
+  }
+
+  /* Grid lines background */
+  #grid-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 40px;
+    background: rgba(8,12,16,0.7);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    font-size: 22px; font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .nav-links { display:flex; gap:8px; }
+  .nav-link {
+    padding: 8px 18px; border-radius: 50px; font-size: 13px; font-weight: 600;
+    letter-spacing: 0.5px; cursor: pointer; border: none;
+    background: transparent; color: var(--muted); transition: all 0.3s;
+  }
+  .nav-link:hover, .nav-link.active {
+    background: var(--surface2); color: var(--text);
+  }
+  .nav-link.active { color: var(--accent); }
+  .nav-right { display:flex; align-items:center; gap:12px; }
+  .sync-btn {
+    padding: 8px 18px; border-radius: 50px; font-size: 13px; font-weight: 600;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; color: #000; cursor: pointer; transition: all 0.3s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sync-btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,255,163,0.4); }
+  .avatar {
+    width:36px; height:36px; border-radius:50%;
+    background: linear-gradient(135deg,#a855f7,#00cfff);
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:700; cursor:pointer;
+  }
+
+  /* ── PAGES ── */
+  .page { display:none; padding-top: 80px; min-height: 100vh; position:relative; z-index:1; }
+  .page.active { display:block; }
+
+  /* ── DASHBOARD ── */
+  .hero {
+    padding: 60px 40px 40px;
+    display: grid; grid-template-columns: 1fr 420px; gap: 40px; align-items:center;
+  }
+  .hero-left h1 {
+    font-size: clamp(32px,5vw,62px); font-weight: 900; line-height: 1.05;
+    letter-spacing: -1.5px;
+  }
+  .hero-left h1 span {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero-left p { color: var(--muted); font-size:16px; margin: 16px 0 28px; line-height:1.6; }
+  .quick-actions { display:flex; gap:12px; flex-wrap:wrap; }
+  .qa-btn {
+    padding: 12px 22px; border-radius: 50px; font-size: 13px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); transition: all 0.3s; display:flex; align-items:center; gap:8px;
+    letter-spacing:0.3px;
+  }
+  .qa-btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); box-shadow: var(--glow); }
+  .qa-btn.primary {
+    background: linear-gradient(135deg,var(--accent),var(--accent2));
+    border-color: transparent; color:#000;
+  }
+  .qa-btn.primary:hover { box-shadow: 0 8px 30px rgba(0,255,163,0.4); }
+
+  /* Progress Ring */
+  .hero-right { display:flex; justify-content:center; align-items:center; }
+  .ring-container {
+    position:relative; width:320px; height:320px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring-svg { position:absolute; top:0; left:0; transform:rotate(-90deg); }
+  .ring-track { fill:none; stroke: rgba(255,255,255,0.07); stroke-width:12; }
+  .ring-fill { fill:none; stroke-width:12; stroke-linecap:round; transition: stroke-dashoffset 1.5s cubic-bezier(.4,0,.2,1); }
+  .ring-calories { stroke: url(#grad1); }
+  .ring-steps { stroke: url(#grad2); }
+  .ring-inner {
+    text-align:center; z-index:1;
+  }
+  .ring-label { font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
+  .ring-value { font-size:42px; font-weight:900; letter-spacing:-1px; }
+  .ring-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .ring-dots { display:flex; gap:10px; justify-content:center; margin-top:10px; }
+  .ring-dot { width:8px; height:8px; border-radius:50%; cursor:pointer; transition:transform 0.2s; }
+  .ring-dot:hover { transform:scale(1.4); }
+  .ring-dot.active { box-shadow:0 0 10px currentColor; }
+
+  /* Quote Banner */
+  .quote-banner {
+    margin: 0 40px 30px;
+    padding: 20px 28px;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07), rgba(0,207,255,0.07));
+    border: 1px solid rgba(0,255,163,0.2);
+    border-radius: var(--radius);
+    display: flex; align-items:center; gap:16px;
+    position:relative; overflow:hidden;
+  }
+  .quote-icon { font-size:28px; flex-shrink:0; }
+  .quote-text { font-size:15px; font-weight:500; line-height:1.5; transition: opacity 0.5s; }
+  .quote-author { font-size:12px; color:var(--accent); font-weight:700; letter-spacing:1px; margin-top:4px; }
+  .quote-progress {
+    position:absolute; bottom:0; left:0; height:2px;
+    background: linear-gradient(90deg,var(--accent),var(--accent2));
+    animation: quoteProg 6s linear infinite;
+  }
+  @keyframes quoteProg { from{width:0} to{width:100%} }
+
+  /* Stats Grid */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: 16px;
+    padding: 0 40px 30px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px; transition: all 0.3s;
+    position:relative; overflow:hidden;
+  }
+  .stat-card::before {
+    content:''; position:absolute; inset:-1px; border-radius: var(--radius);
+    background: linear-gradient(135deg, transparent, transparent);
+    transition: background 0.3s; z-index:-1;
+  }
+  .stat-card:hover { transform: translateY(-4px); border-color: rgba(0,255,163,0.3); box-shadow: var(--glow); }
+  .stat-label { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+  .stat-value { font-size:36px; font-weight:900; letter-spacing:-1px; }
+  .stat-value .unit { font-size:14px; font-weight:400; color:var(--muted); }
+  .stat-change { font-size:12px; margin-top:8px; display:flex; align-items:center; gap:4px; }
+  .stat-change.up { color: var(--accent); }
+  .stat-change.down { color: var(--danger); }
+  .stat-icon { font-size:28px; margin-bottom:12px; }
+  .stat-bar { height:3px; background:var(--border); border-radius:2px; margin-top:14px; overflow:hidden; }
+  .stat-bar-fill { height:100%; border-radius:2px; transition: width 1.5s cubic-bezier(.4,0,.2,1); }
+
+  /* Notification Popup */
+  #notif-popup {
+    position:fixed; bottom:30px; right:30px; z-index:2000;
+    background: rgba(15,20,28,0.95); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border:1px solid var(--border); border-radius: var(--radius);
+    padding:20px 24px; max-width:320px; transform:translateX(400px);
+    transition: transform 0.5s cubic-bezier(.4,0,.2,1);
+    border-left: 3px solid var(--accent);
+  }
+  #notif-popup.show { transform:translateX(0); }
+  .notif-title { font-size:13px; font-weight:700; color:var(--accent); letter-spacing:1px; text-transform:uppercase; }
+  .notif-msg { font-size:14px; margin-top:6px; line-height:1.5; }
+  .notif-close { position:absolute; top:12px; right:14px; cursor:pointer; color:var(--muted); font-size:18px; }
+
+  /* Sync overlay */
+  #sync-overlay {
+    position:fixed; inset:0; z-index:3000; background:rgba(8,12,16,0.85);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); display:none; align-items:center; justify-content:center;
+    flex-direction:column; gap:24px;
+  }
+  #sync-overlay.show { display:flex; }
+  .sync-title { font-size:24px; font-weight:800; }
+  .sync-sub { font-size:14px; color:var(--muted); }
+  .sync-bar { width:300px; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+  .sync-bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0; transition:width 0.3s; }
+  .sync-items { display:flex; flex-direction:column; gap:8px; width:300px; }
+  .sync-item { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); }
+  .sync-item.done { color:var(--accent); }
+  .sync-dot { width:8px; height:8px; border-radius:50%; background:var(--border); flex-shrink:0; }
+  .sync-item.done .sync-dot { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+  /* ── ACTIVITY ── */
+  .page-header { padding: 40px 40px 20px; }
+  .page-title { font-size:36px; font-weight:900; letter-spacing:-1px; }
+  .page-title span { background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .page-sub { color:var(--muted); font-size:15px; margin-top:8px; }
+
+  .chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:0 40px 30px; }
+  .chart-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:28px; transition:all 0.3s;
+  }
+  .chart-card:hover { border-color:rgba(0,207,255,0.3); box-shadow:var(--glow2); }
+  .chart-card.full { grid-column:1/-1; }
+  .chart-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+  .chart-title { font-size:15px; font-weight:700; letter-spacing:0.3px; }
+  .chart-tabs { display:flex; gap:4px; }
+  .chart-tab {
+    padding:5px 14px; border-radius:50px; font-size:12px; font-weight:600;
+    cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--muted);
+    transition:all 0.2s;
+  }
+  .chart-tab.active, .chart-tab:hover { background:var(--surface2); color:var(--text); border-color:var(--accent); }
+  .chart-wrap { position:relative; height:200px; }
+
+  /* ── GOALS ── */
+  .goals-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; padding:0 40px 30px; }
+  .goal-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:28px; cursor:grab;
+    transition:all 0.3s; -webkit-user-select:none; user-select:none; position:relative; overflow:hidden;
+  }
+  .goal-card:hover { transform:translateY(-4px); border-color:rgba(168,85,247,0.4); box-shadow:0 0 40px rgba(168,85,247,0.12); }
+  .goal-card.dragging { opacity:0.5; transform:scale(0.95); cursor:grabbing; }
+  .goal-emoji { font-size:32px; margin-bottom:14px; }
+  .goal-name { font-size:16px; font-weight:700; margin-bottom:4px; }
+  .goal-target { font-size:13px; color:var(--muted); margin-bottom:18px; }
+  .goal-prog-bar { height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .goal-prog-fill { height:100%; border-radius:3px; transition:width 1.5s cubic-bezier(.4,0,.2,1); }
+  .goal-prog-label { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:8px; }
+  .goal-badge {
+    position:absolute; top:16px; right:16px;
+    padding:4px 10px; border-radius:50px; font-size:11px; font-weight:700;
+    letter-spacing:0.5px;
+  }
+  .badge-active { background:rgba(0,255,163,0.15); color:var(--accent); border:1px solid rgba(0,255,163,0.3); }
+  .badge-hot { background:rgba(255,77,109,0.15); color:var(--danger); border:1px solid rgba(255,77,109,0.3); }
+  .badge-new { background:rgba(168,85,247,0.15); color:var(--accent3); border:1px solid rgba(168,85,247,0.3); }
+  .suggestion-box {
+    margin: 0 40px 30px;
+    background:linear-gradient(135deg, rgba(168,85,247,0.08), rgba(0,207,255,0.08));
+    border:1px solid rgba(168,85,247,0.25); border-radius:var(--radius);
+    padding:24px 28px; display:flex; align-items:center; gap:20px;
+  }
+  .suggestion-icon { font-size:36px; flex-shrink:0; }
+  .suggestion-title { font-size:15px; font-weight:700; margin-bottom:4px; }
+  .suggestion-text { font-size:13px; color:var(--muted); line-height:1.6; }
+  .suggestion-cta {
+    margin-left:auto; padding:10px 20px; border-radius:50px; font-size:13px; font-weight:700;
+    background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.4); color:#c084fc;
+    cursor:pointer; transition:all 0.3s; white-space:nowrap; flex-shrink:0;
+  }
+  .suggestion-cta:hover { background:rgba(168,85,247,0.35); }
+
+  /* ── SLEEP ── */
+  .sleep-grid { display:grid; grid-template-columns:1fr 340px; gap:20px; padding:0 40px 30px; }
+  .sleep-summary { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .sleep-stat {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm);
+    padding:20px; text-align:center; transition:all 0.3s;
+  }
+  .sleep-stat:hover { border-color:rgba(0,207,255,0.3); }
+  .sleep-stat-val { font-size:28px; font-weight:900; letter-spacing:-0.5px; }
+  .sleep-stat-label { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; margin-top:4px; }
+  .moon-phases { display:flex; gap:8px; padding:0 40px; margin-bottom:20px; flex-wrap:wrap; }
+  .moon-card {
+    flex:1; min-width:80px; background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius-sm); padding:14px 10px; text-align:center; transition:all 0.3s;
+  }
+  .moon-card:hover { border-color:rgba(0,207,255,0.3); transform:translateY(-2px); }
+  .moon-icon { font-size:20px; display:block; margin-bottom:6px; }
+  .moon-day { font-size:10px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+  .moon-hrs { font-size:16px; font-weight:800; margin-top:4px; }
+  .moon-quality { width:100%; height:3px; border-radius:2px; margin-top:8px; }
+
+  /* ── LEADERBOARD ── */
+  .lb-grid { display:grid; grid-template-columns:1fr 380px; gap:20px; padding:0 40px 30px; }
+  .lb-table { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .lb-header { padding:20px 24px; border-bottom:1px solid var(--border); font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:space-between; }
+  .lb-live { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--accent); font-weight:600; letter-spacing:1px; }
+  .lb-live-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); animation:pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:0.5} }
+  .lb-row {
+    display:grid; grid-template-columns:40px 1fr auto; align-items:center;
+    gap:14px; padding:14px 24px; border-bottom:1px solid var(--border);
+    transition:background 0.2s; cursor:pointer;
+  }
+  .lb-row:hover { background:var(--surface2); }
+  .lb-row.me { background:linear-gradient(135deg, rgba(0,255,163,0.05), rgba(0,207,255,0.05)); border-left:2px solid var(--accent); }
+  .lb-rank { font-size:14px; font-weight:800; text-align:center; font-family:var(--mono); }
+  .lb-rank.gold { color:#ffd700; }
+  .lb-rank.silver { color:#c0c0c0; }
+  .lb-rank.bronze { color:#cd7f32; }
+  .lb-user { display:flex; align-items:center; gap:10px; }
+  .lb-av { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0; }
+  .lb-name { font-size:14px; font-weight:600; }
+  .lb-loc { font-size:11px; color:var(--muted); }
+  .lb-score { text-align:right; }
+  .lb-pts { font-size:16px; font-weight:800; font-family:var(--mono); }
+  .lb-pts-label { font-size:10px; color:var(--muted); letter-spacing:1px; }
+
+  /* Friends Carousel */
+  .friends-panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .friends-header { padding:20px 20px 0; font-size:15px; font-weight:700; }
+  .friends-scroll { display:flex; flex-direction:column; gap:0; overflow:hidden; max-height:420px; }
+  .friend-item {
+    display:flex; align-items:center; gap:12px; padding:14px 20px;
+    border-bottom:1px solid var(--border); transition:background 0.2s; cursor:pointer;
+  }
+  .friend-item:hover { background:var(--surface2); }
+  .friend-av { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; flex-shrink:0; position:relative; }
+  .friend-online { position:absolute; bottom:1px; right:1px; width:9px; height:9px; border-radius:50%; border:2px solid var(--bg); }
+  .friend-online.on { background:var(--accent); }
+  .friend-online.off { background:var(--muted); }
+  .friend-name { font-size:14px; font-weight:600; }
+  .friend-act { font-size:12px; color:var(--muted); }
+  .friend-badge { margin-left:auto; padding:3px 9px; border-radius:50px; font-size:11px; font-weight:700; }
+
+  /* ── PREMIUM ── */
+  .premium-hero {
+    padding:60px 40px; display:flex; flex-direction:column; align-items:center;
+    text-align:center; gap:24px;
+  }
+  .premium-badge {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:8px 20px; border-radius:50px; font-size:12px; font-weight:700;
+    background:linear-gradient(135deg,rgba(168,85,247,0.2),rgba(0,207,255,0.2));
+    border:1px solid rgba(168,85,247,0.4); color:#c084fc; letter-spacing:1px;
+  }
+  .premium-title { font-size:clamp(32px,5vw,56px); font-weight:900; letter-spacing:-1.5px; line-height:1.05; max-width:700px; }
+  .premium-title span { background:linear-gradient(135deg,#a855f7,#00cfff,#00ffa3); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .premium-sub { font-size:17px; color:var(--muted); max-width:500px; line-height:1.7; }
+  .premium-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; padding:0 40px 20px; }
+  .premium-card {
+    background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    border:1px solid rgba(255,255,255,0.1); border-radius:var(--radius);
+    padding:32px; -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); transition:all 0.3s; position:relative; overflow:hidden;
+  }
+  .premium-card::after {
+    content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%;
+    background:radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 60%);
+    opacity:0; transition:opacity 0.3s;
+  }
+  .premium-card:hover::after { opacity:1; }
+  .premium-card:hover { transform:translateY(-6px); border-color:rgba(168,85,247,0.4); box-shadow:0 20px 60px rgba(168,85,247,0.15); }
+  .pc-icon { font-size:36px; margin-bottom:18px; }
+  .pc-title { font-size:17px; font-weight:800; margin-bottom:8px; }
+  .pc-desc { font-size:13px; color:var(--muted); line-height:1.7; }
+  .pc-check { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
+  .pc-check-item { display:flex; align-items:center; gap:8px; font-size:13px; }
+  .pc-check-item::before { content:'✓'; color:var(--accent); font-weight:800; font-size:12px; }
+  .upgrade-btn {
+    padding:18px 48px; border-radius:50px; font-size:16px; font-weight:800;
+    background:linear-gradient(135deg,#a855f7,#00cfff); border:none; color:#fff;
+    cursor:pointer; transition:all 0.3s; letter-spacing:0.5px;
+    box-shadow:0 0 40px rgba(168,85,247,0.3);
+  }
+  .upgrade-btn:hover { transform:scale(1.05); box-shadow:0 0 60px rgba(168,85,247,0.5); }
+  .pricing-note { font-size:13px; color:var(--muted); }
+
+  /* ── WORKOUT MODAL ── */
+  #workout-modal {
+    position:fixed; inset:0; z-index:2000; background:rgba(8,12,16,0.85);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    display:none; align-items:center; justify-content:center;
+  }
+  #workout-modal.show { display:flex; }
+  .workout-box {
+    background:#0d1117; border:1px solid var(--border); border-radius:var(--radius);
+    padding:40px; width:480px; max-width:95vw; position:relative;
+  }
+  .modal-close { position:absolute; top:16px; right:20px; font-size:22px; cursor:pointer; color:var(--muted); }
+  .modal-title { font-size:22px; font-weight:900; margin-bottom:8px; }
+  .modal-sub { font-size:14px; color:var(--muted); margin-bottom:28px; }
+  .workout-types { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; }
+  .wt-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm);
+    padding:20px; cursor:pointer; transition:all 0.2s; text-align:center;
+  }
+  .wt-card:hover, .wt-card.selected { border-color:var(--accent); background:rgba(0,255,163,0.05); }
+  .wt-icon { font-size:28px; margin-bottom:8px; }
+  .wt-name { font-size:14px; font-weight:700; }
+  .start-workout-btn {
+    width:100%; padding:14px; border-radius:50px; font-size:15px; font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; color:#000;
+    cursor:pointer; transition:all 0.3s;
+  }
+  .start-workout-btn:hover { box-shadow:0 8px 30px rgba(0,255,163,0.4); transform:translateY(-1px); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--surface2); border-radius:3px; }
+
+  /* Animations */
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes shimmer { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+  .fade-in { animation: fadeInUp 0.6s ease both; }
+  .fade-in-2 { animation: fadeInUp 0.6s ease 0.1s both; }
+  .fade-in-3 { animation: fadeInUp 0.6s ease 0.2s both; }
+  .fade-in-4 { animation: fadeInUp 0.6s ease 0.3s both; }
+
+  /* Tooltip */
+  .tooltip-wrap { position:relative; }
+  .tooltip {
+    position:absolute; bottom:calc(100%+8px); left:50%; transform:translateX(-50%);
+    background:#1a2030; border:1px solid var(--border); border-radius:8px;
+    padding:8px 12px; font-size:12px; white-space:nowrap; pointer-events:none;
+    opacity:0; transition:opacity 0.2s; z-index:100;
+  }
+  .tooltip-wrap:hover .tooltip { opacity:1; }
+
+  /* Active workout banner */
+  #active-workout-bar {
+    display:none; position:fixed; top:72px; left:0; right:0; z-index:999;
+    background:linear-gradient(135deg,rgba(0,255,163,0.15),rgba(0,207,255,0.1));
+    border-bottom:1px solid rgba(0,255,163,0.3);
+    padding:10px 40px; display:none; align-items:center; gap:16px; font-size:13px;
+  }
+  #active-workout-bar.show { display:flex; }
+  .aw-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); animation:pulse 1.5s infinite; }
+  .aw-timer { font-family:var(--mono); font-weight:700; color:var(--accent); }
+  .aw-end { margin-left:auto; padding:5px 14px; border-radius:50px; background:rgba(255,77,109,0.15); border:1px solid rgba(255,77,109,0.3); color:var(--danger); cursor:pointer; font-size:12px; font-weight:700; }
+
+  @media(max-width:900px) {
+    .hero { grid-template-columns:1fr; }
+    .hero-right { display:none; }
+    .stats-grid { grid-template-columns:1fr 1fr; }
+    .chart-grid { grid-template-columns:1fr; }
+    .goals-grid { grid-template-columns:1fr 1fr; }
+    .sleep-grid { grid-template-columns:1fr; }
+    .lb-grid { grid-template-columns:1fr; }
+    .premium-cards { grid-template-columns:1fr; }
+    nav { padding:14px 20px; }
+    .nav-links { gap:2px; }
+    .nav-link { padding:7px 10px; font-size:11px; }
+    .hero, .page-header, .stats-grid, .chart-grid, .goals-grid, .lb-grid, .premium-cards, .suggestion-box, .moon-phases, .sleep-grid, .premium-hero { padding-left:20px; padding-right:20px; }
+    .quote-banner, .suggestion-box { margin-left:20px; margin-right:20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Ambient -->
+<div id="ambient">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+<div id="grid-bg"></div>
+
+<!-- Nav -->
+<nav>
+  <div class="logo">APEX</div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="showPage('dashboard')">Dashboard</button>
+    <button class="nav-link" onclick="showPage('activity')">Activity</button>
+    <button class="nav-link" onclick="showPage('goals')">Goals</button>
+    <button class="nav-link" onclick="showPage('sleep')">Sleep</button>
+    <button class="nav-link" onclick="showPage('leaderboard')">Community</button>
+    <button class="nav-link" onclick="showPage('premium')" style="color:#c084fc">✦ Pro</button>
+  </div>
+  <div class="nav-right">
+    <button class="sync-btn" onclick="startSync()">⟳ Sync</button>
+    <div class="avatar">JD</div>
+  </div>
+</nav>
+
+<!-- Active Workout Bar -->
+<div id="active-workout-bar">
+  <div class="aw-dot"></div>
+  <span>WORKOUT ACTIVE</span>
+  <span class="aw-timer" id="aw-timer">00:00</span>
+  <span id="aw-type">Running</span>
+  <span style="color:var(--muted);font-size:12px">|</span>
+  <span id="aw-cals">0 cal burned</span>
+  <button class="aw-end" onclick="endWorkout()">End Workout</button>
+</div>
+
+<!-- ══════════════════════════════ DASHBOARD ══════════════════════════════ -->
+<div id="page-dashboard" class="page active">
+
+  <!-- Quote Banner -->
+  <div class="quote-banner fade-in" style="margin-top:20px">
+    <div class="quote-icon">💬</div>
+    <div>
+      <div class="quote-text" id="quote-text">"The only bad workout is the one that didn't happen."</div>
+      <div class="quote-author" id="quote-author">— FITNESS WISDOM</div>
+    </div>
+    <div class="quote-progress"></div>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-left fade-in-2">
+      <h1>Track Every<br><span>Rep, Step,</span><br>Milestone.</h1>
+      <p>Your personal performance engine. Smart insights, real-time data, and AI-powered coaching — all in one place.</p>
+      <div class="quick-actions">
+        <button class="qa-btn primary" onclick="openWorkout()">▶ Start Workout</button>
+        <button class="qa-btn" onclick="showPage('sleep')">🌙 Track Sleep</button>
+        <button class="qa-btn" onclick="startSync()">⟳ Sync Devices</button>
+      </div>
+    </div>
+    <div class="hero-right fade-in-3">
+      <div class="ring-container">
+        <svg class="ring-svg" width="320" height="320" viewBox="0 0 320 320">
+          <defs>
+            <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" style="stop-color:#00ffa3"/>
+              <stop offset="100%" style="stop-color:#00cfff"/>
+            </linearGradient>
+            <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" style="stop-color:#a855f7"/>
+              <stop offset="100%" style="stop-color:#ec4899"/>
+            </linearGradient>
+          </defs>
+          <!-- Outer ring: Calories -->
+          <circle class="ring-track" cx="160" cy="160" r="130"/>
+          <circle class="ring-fill ring-calories" cx="160" cy="160" r="130" id="ring-cal"
+            stroke-dasharray="816.81" stroke-dashoffset="816.81"/>
+          <!-- Inner ring: Steps -->
+          <circle class="ring-track" cx="160" cy="160" r="100"/>
+          <circle class="ring-fill ring-steps" cx="160" cy="160" r="100" id="ring-steps"
+            stroke-dasharray="628.32" stroke-dashoffset="628.32"/>
+        </svg>
+        <div class="ring-inner">
+          <div class="ring-label" id="ring-label">CALORIES BURNED</div>
+          <div class="ring-value" id="ring-value" style="background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background--webkit-background-clip: text;
+background-clip: text;clip:text;-webkit-text-fill-color:transparent">
+            <span id="ring-num">0</span>
+          </div>
+          <div class="ring-sub" id="ring-sub">of 2,400 goal</div>
+          <div class="ring-dots" style="margin-top:14px">
+            <div class="ring-dot active tooltip-wrap" style="background:var(--accent);color:var(--accent)" onclick="switchRing('cal')">
+              <div class="tooltip">Calories</div>
+            </div>
+            <div class="ring-dot tooltip-wrap" style="background:var(--accent3);color:var(--accent3)" onclick="switchRing('steps')">
+              <div class="tooltip">Steps</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card fade-in" style="animation-delay:0.1s">
+      <div class="stat-icon">🔥</div>
+      <div class="stat-label">Calories Burned</div>
+      <div class="stat-value"><span id="stat-cal">1</span><span class="unit"> kcal</span></div>
+      <div class="stat-change up" id="stat-cal-change">↑ +12% vs last week</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="bar-cal" style="background:linear-gradient(90deg,#00ffa3,#00cfff);width:0"></div></div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.2s">
+      <div class="stat-icon">👟</div>
+      <div class="stat-label">Steps Today</div>
+      <div class="stat-value"><span id="stat-steps">0</span></div>
+      <div class="stat-change up">↑ +8% vs yesterday</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="bar-steps" style="background:linear-gradient(90deg,#a855f7,#ec4899);width:0"></div></div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.3s">
+      <div class="stat-icon">⏱</div>
+      <div class="stat-label">Active Minutes</div>
+      <div class="stat-value"><span id="stat-mins">0</span><span class="unit"> min</span></div>
+      <div class="stat-change up">↑ On track</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="bar-mins" style="background:linear-gradient(90deg,#f59e0b,#ef4444);width:0"></div></div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.4s">
+      <div class="stat-icon">💧</div>
+      <div class="stat-label">Hydration</div>
+      <div class="stat-value"><span id="stat-water">0</span><span class="unit"> L</span></div>
+      <div class="stat-change down">↓ Drink more water</div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="bar-water" style="background:linear-gradient(90deg,#00cfff,#a855f7);width:0"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════ ACTIVITY ══════════════════════════════ -->
+<div id="page-activity" class="page">
+  <div class="page-header">
+    <div class="page-title">Activity <span>Tracker</span></div>
+    <div class="page-sub">Your workout history, steps, and calories — visualized.</div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card full fade-in">
+      <div class="chart-header">
+        <div class="chart-title">Steps & Calories Overview</div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" onclick="switchChart('weekly',this)">Weekly</button>
+          <button class="chart-tab" onclick="switchChart('monthly',this)">Monthly</button>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="chart-main"></canvas>
+      </div>
+    </div>
+    <div class="chart-card fade-in-2">
+      <div class="chart-header">
+        <div class="chart-title">Workout Types</div>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="chart-donut"></canvas>
+      </div>
+    </div>
+    <div class="chart-card fade-in-3">
+      <div class="chart-header">
+        <div class="chart-title">Heart Rate Zones</div>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="chart-hr"></canvas>
+      </div>
+    </div>
+    <div class="chart-card full fade-in-4">
+      <div class="chart-header">
+        <div class="chart-title">Monthly Distance (km)</div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="chart-dist"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ GOALS ══════════════════════════════ -->
+<div id="page-goals" class="page">
+  <div class="page-header">
+    <div class="page-title">Goals & <span>Challenges</span></div>
+    <div class="page-sub">Drag to reorder. Progress auto-updates in real time.</div>
+  </div>
+
+  <div class="suggestion-box fade-in">
+    <div class="suggestion-icon">🧠</div>
+    <div>
+      <div class="suggestion-title" id="suggestion-title">You're 82% of the way to your weekly step goal!</div>
+      <div class="suggestion-text" id="suggestion-text">Just 1,800 more steps today and you'll crush it. Consider a 15-minute evening walk to close the gap.</div>
+    </div>
+    <button class="suggestion-cta">Add to Plan</button>
+  </div>
+
+  <div class="goals-grid" id="goals-grid">
+    <!-- Filled by JS -->
+  </div>
+</div>
+
+<!-- ══════════════════════════════ SLEEP ══════════════════════════════ -->
+<div id="page-sleep" class="page">
+  <div class="page-header">
+    <div class="page-title">Sleep & <span>Recovery</span></div>
+    <div class="page-sub">7 nights of rest quality, deep sleep tracking, and recovery score.</div>
+  </div>
+
+  <div class="moon-phases" id="moon-phases"></div>
+
+  <div class="sleep-grid">
+    <div class="chart-card fade-in">
+      <div class="chart-header">
+        <div class="chart-title">Sleep Quality — Last 7 Nights</div>
+      </div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="chart-sleep"></canvas>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="chart-card fade-in-2">
+        <div class="chart-title" style="margin-bottom:18px">Tonight's Forecast</div>
+        <div class="sleep-summary">
+          <div class="sleep-stat"><div class="sleep-stat-val" style="color:var(--accent)">7.5<span style="font-size:16px;color:var(--muted)">h</span></div><div class="sleep-stat-label">Target</div></div>
+          <div class="sleep-stat"><div class="sleep-stat-val" id="sleep-score" style="color:var(--accent2)">84</div><div class="sleep-stat-label">Recovery Score</div></div>
+          <div class="sleep-stat"><div class="sleep-stat-val" style="color:#a855f7">1.8<span style="font-size:16px;color:var(--muted)">h</span></div><div class="sleep-stat-label">Deep Sleep</div></div>
+          <div class="sleep-stat"><div class="sleep-stat-val" style="color:#f59e0b">2.1<span style="font-size:16px;color:var(--muted)">h</span></div><div class="sleep-stat-label">REM Sleep</div></div>
+        </div>
+      </div>
+      <div class="chart-card fade-in-3">
+        <div class="chart-title" style="margin-bottom:14px">Sleep Tips 💡</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:13px;color:var(--muted);line-height:1.6;padding:10px;background:var(--surface2);border-radius:10px">📵 Avoid screens 1 hour before bed</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.6;padding:10px;background:var(--surface2);border-radius:10px">🌡️ Keep room temp at 65–68°F</div>
+          <div style="font-size:13px;color:var(--muted);line-height:1.6;padding:10px;background:var(--surface2);border-radius:10px">☕ No caffeine after 2 PM</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ LEADERBOARD ══════════════════════════════ -->
+<div id="page-leaderboard" class="page">
+  <div class="page-header">
+    <div class="page-title">Community <span>Leaderboard</span></div>
+    <div class="page-sub">Live rankings refresh every 5 seconds. Friend activity updates in real time.</div>
+  </div>
+
+  <div class="lb-grid">
+    <div class="lb-table fade-in">
+      <div class="lb-header">
+        <span>Top Performers — This Week</span>
+        <div class="lb-live"><div class="lb-live-dot"></div> LIVE</div>
+      </div>
+      <div id="lb-rows"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="friends-panel fade-in-2">
+        <div class="friends-header" style="padding-bottom:14px">Friend Activity</div>
+        <div class="friends-scroll" id="friends-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ PREMIUM ══════════════════════════════ -->
+<div id="page-premium" class="page">
+  <div class="premium-hero fade-in">
+    <div class="premium-badge">✦ APEX PRO</div>
+    <h1 class="premium-title">Unlock Your Full<br><span>Athletic Potential</span></h1>
+    <p class="premium-sub">Advanced analytics, AI coaching, unlimited history, and exclusive community features — all unlocked with Pro.</p>
+    <button class="upgrade-btn">Upgrade to Pro — $9.99/mo</button>
+    <div class="pricing-note">✓ 14-day free trial &nbsp;·&nbsp; Cancel anytime &nbsp;·&nbsp; No credit card required</div>
+  </div>
+
+  <div class="premium-cards">
+    <div class="premium-card fade-in">
+      <div class="pc-icon">🤖</div>
+      <div class="pc-title">AI Personal Coach</div>
+      <div class="pc-desc">Get personalized workout plans, recovery advice, and real-time form feedback powered by machine learning.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">Custom weekly programs</div>
+        <div class="pc-check-item">Injury prevention alerts</div>
+        <div class="pc-check-item">Nutrition recommendations</div>
+      </div>
+    </div>
+    <div class="premium-card fade-in-2">
+      <div class="pc-icon">📊</div>
+      <div class="pc-title">Advanced Analytics</div>
+      <div class="pc-desc">Dive deep into your performance data with charts, trends, and predictive insights that go beyond the basics.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">Unlimited history</div>
+        <div class="pc-check-item">VO2 max estimation</div>
+        <div class="pc-check-item">Performance predictions</div>
+      </div>
+    </div>
+    <div class="premium-card fade-in-3">
+      <div class="pc-icon">🏆</div>
+      <div class="pc-title">Exclusive Challenges</div>
+      <div class="pc-desc">Join Pro-only monthly challenges, compete globally, and earn limited-edition digital badges and rewards.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">Monthly global events</div>
+        <div class="pc-check-item">Digital achievement NFTs</div>
+        <div class="pc-check-item">Pro-only leaderboards</div>
+      </div>
+    </div>
+    <div class="premium-card fade-in">
+      <div class="pc-icon">📱</div>
+      <div class="pc-title">Device Sync</div>
+      <div class="pc-desc">Connect unlimited wearables — Apple Watch, Garmin, Whoop, Oura Ring, and 50+ more devices.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">50+ device integrations</div>
+        <div class="pc-check-item">Real-time sync</div>
+        <div class="pc-check-item">Multi-device support</div>
+      </div>
+    </div>
+    <div class="premium-card fade-in-2">
+      <div class="pc-icon">💤</div>
+      <div class="pc-title">Sleep Intelligence</div>
+      <div class="pc-desc">Full sleep stage analysis, HRV tracking, circadian rhythm optimization, and smart alarm suggestions.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">HRV monitoring</div>
+        <div class="pc-check-item">Sleep stage breakdown</div>
+        <div class="pc-check-item">Smart wake windows</div>
+      </div>
+    </div>
+    <div class="premium-card fade-in-3">
+      <div class="pc-icon">🎯</div>
+      <div class="pc-title">Smart Goal Engine</div>
+      <div class="pc-desc">Goals that adapt to your lifestyle, auto-adjusting difficulty based on real performance trends and recovery.</div>
+      <div class="pc-check">
+        <div class="pc-check-item">Adaptive difficulty</div>
+        <div class="pc-check-item">Milestone celebrations</div>
+        <div class="pc-check-item">Team goals</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;padding:30px 40px 60px">
+    <button class="upgrade-btn">Start Your Free Trial</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ MODALS ══════════════════════════════ -->
+
+<!-- Workout Modal -->
+<div id="workout-modal">
+  <div class="workout-box">
+    <div class="modal-close" onclick="closeWorkout()">✕</div>
+    <div class="modal-title">Start a Workout</div>
+    <div class="modal-sub">Choose your activity type to begin tracking.</div>
+    <div class="workout-types">
+      <div class="wt-card selected" onclick="selectWorkout(this)">
+        <div class="wt-icon">🏃</div><div class="wt-name">Running</div>
+      </div>
+      <div class="wt-card" onclick="selectWorkout(this)">
+        <div class="wt-icon">🚴</div><div class="wt-name">Cycling</div>
+      </div>
+      <div class="wt-card" onclick="selectWorkout(this)">
+        <div class="wt-icon">🏋️</div><div class="wt-name">Strength</div>
+      </div>
+      <div class="wt-card" onclick="selectWorkout(this)">
+        <div class="wt-icon">🧘</div><div class="wt-name">Yoga</div>
+      </div>
+      <div class="wt-card" onclick="selectWorkout(this)">
+        <div class="wt-icon">🏊</div><div class="wt-name">Swimming</div>
+      </div>
+      <div class="wt-card" onclick="selectWorkout(this)">
+        <div class="wt-icon">🥊</div><div class="wt-name">HIIT</div>
+      </div>
+    </div>
+    <button class="start-workout-btn" onclick="confirmWorkout()">▶ Begin Workout</button>
+  </div>
+</div>
+
+<!-- Notification Popup -->
+<div id="notif-popup">
+  <div class="notif-close" onclick="closeNotif()">✕</div>
+  <div class="notif-title" id="notif-title">🏆 GREAT PROGRESS</div>
+  <div class="notif-msg" id="notif-msg">You're on track to beat last week's calorie goal!</div>
+</div>
+
+<!-- Sync Overlay -->
+<div id="sync-overlay">
+  <div class="sync-title">⟳ Syncing Devices</div>
+  <div class="sync-sub">Fetching data from your wearables...</div>
+  <div class="sync-bar"><div class="sync-bar-fill" id="sync-fill"></div></div>
+  <div class="sync-items" id="sync-items">
+    <div class="sync-item" id="si1"><div class="sync-dot"></div>Apple Watch Ultra 2</div>
+    <div class="sync-item" id="si2"><div class="sync-dot"></div>Garmin Forerunner 965</div>
+    <div class="sync-item" id="si3"><div class="sync-dot"></div>Oura Ring Gen 3</div>
+    <div class="sync-item" id="si4"><div class="sync-dot"></div>Whoop 4.0</div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+
+const quotes = [
+  { text: '"The only bad workout is the one that didn\'t happen."', author: '— FITNESS WISDOM' },
+  { text: '"Push yourself, because no one else is going to do it for you."', author: '— ANONYMOUS' },
+  { text: '"Success usually comes to those who are too busy to be looking for it."', author: '— HENRY DAVID THOREAU' },
+  { text: '"The body achieves what the mind believes."', author: '— NAPOLEON HILL' },
+  { text: '"Don\'t limit your challenges. Challenge your limits."', author: '— JERRY DUNN' },
+  { text: '"Wake up with determination. Go to bed with satisfaction."', author: '— UNKNOWN' },
+];
+
+const leaderboardData = [
+  { name:'Alex Chen', loc:'San Francisco', pts:12480, av:'AC', color:'#00ffa3', me:false },
+  { name:'Priya Sharma', loc:'Mumbai', pts:11920, av:'PS', color:'#00cfff', me:false },
+  { name:'Jordan Lee', loc:'New York', pts:11750, av:'JL', color:'#a855f7', me:false },
+  { name:'You (J. Davis)', loc:'Your City', pts:10900, av:'JD', color:'#f59e0b', me:true },
+  { name:'Kim Nakamura', loc:'Tokyo', pts:10640, av:'KN', color:'#ec4899', me:false },
+  { name:'Marcus Webb', loc:'London', pts:10210, av:'MW', color:'#06b6d4', me:false },
+  { name:'Sofia Reyes', loc:'Barcelona', pts:9870, av:'SR', color:'#84cc16', me:false },
+  { name:'Liam O\'Brien', loc:'Dublin', pts:9430, av:'LO', color:'#f97316', me:false },
+];
+
+const friendsData = [
+  { name:'Alex Chen', act:'Just finished a 5K run', emoji:'🏃', color:'#00ffa3', online:true, badge:'🔥 3 streak', bcolor:'rgba(255,71,71,0.15)', bcol:'#ff6b6b' },
+  { name:'Priya Sharma', act:'Hit 10,000 steps!', emoji:'👟', color:'#00cfff', online:true, badge:'🏅 Goal met', bcolor:'rgba(0,255,163,0.15)', bcol:'var(--accent)' },
+  { name:'Kim Nakamura', act:'45 min yoga session', emoji:'🧘', color:'#a855f7', online:false, badge:'😴 Rest day', bcolor:'rgba(148,163,184,0.1)', bcol:'var(--muted)' },
+  { name:'Marcus Webb', act:'Morning cycle — 18km', emoji:'🚴', color:'#ec4899', online:true, badge:'💪 PR beat!', bcolor:'rgba(168,85,247,0.15)', bcol:'#c084fc' },
+  { name:'Sofia Reyes', act:'Swimming laps • 800m', emoji:'🏊', color:'#f59e0b', online:false, badge:'📈 +5pts', bcolor:'rgba(245,158,11,0.12)', bcol:'#f59e0b' },
+];
+
+const goals = [
+  { emoji:'🏃', name:'10,000 Steps Daily', target:'Goal: 10,000 steps', prog:82, color:'linear-gradient(90deg,#00ffa3,#00cfff)', badge:'active', badgeText:'Active' },
+  { emoji:'🔥', name:'Burn 2,400 Cal/Day', target:'Goal: 2,400 kcal', prog:71, color:'linear-gradient(90deg,#f59e0b,#ef4444)', badge:'hot', badgeText:'On Fire' },
+  { emoji:'💪', name:'Workout 5x/Week', target:'3 of 5 sessions done', prog:60, color:'linear-gradient(90deg,#a855f7,#ec4899)', badge:'active', badgeText:'Active' },
+  { emoji:'💧', name:'Drink 3L Water', target:'Goal: 3 litres/day', prog:55, color:'linear-gradient(90deg,#00cfff,#a855f7)', badge:'new', badgeText:'New' },
+  { emoji:'🧘', name:'Stretch 10 min/Day', target:'Flexibility goal', prog:40, color:'linear-gradient(90deg,#84cc16,#00cfff)', badge:'new', badgeText:'New' },
+  { emoji:'😴', name:'Sleep 7.5 Hours', target:'Quality sleep goal', prog:88, color:'linear-gradient(90deg,#a855f7,#06b6d4)', badge:'active', badgeText:'Active' },
+];
+
+const moonData = [
+  { day:'Mon', hrs:6.5, q:0.65 },
+  { day:'Tue', hrs:7.2, q:0.80 },
+  { day:'Wed', hrs:5.8, q:0.50 },
+  { day:'Thu', hrs:8.0, q:0.92 },
+  { day:'Fri', hrs:7.5, q:0.85 },
+  { day:'Sat', hrs:9.0, q:0.95 },
+  { day:'Sun', hrs:7.8, q:0.88 },
+];
+
+const notifs = [
+  { title:'🏆 GREAT PROGRESS', msg:"You're 82% toward your weekly step goal. Just 1,800 more steps to go!" },
+  { title:'💧 HYDRATION ALERT', msg:"You're a bit behind on water intake. Drink 500ml now to stay on track." },
+  { title:'🔥 STREAK ALERT', msg:"3-day workout streak! Keep it going — tomorrow's session is scheduled." },
+  { title:'😴 SLEEP INSIGHT', msg:"Last night's recovery score was 84. Great sleep helps you perform better!" },
+  { title:'⚡ CLOSE TO GOAL', msg:"You're close to beating last week's calorie burn. Push a little harder!" },
+];
+
+const suggestions = [
+  { title:"You're 82% of the way to your weekly step goal!", text:"Just 1,800 more steps today and you'll crush it. Consider a 15-minute evening walk to close the gap." },
+  { title:"Your sleep score improved 12% this week!", text:"Consistent sleep patterns are boosting your recovery. Keep the 10 PM bedtime for best results." },
+  { title:"Time to add a new challenge!", text:"You've been hitting your calorie goal consistently. Try increasing it by 200 kcal for a bigger burn." },
+  { title:"Hydration is affecting your performance!", text:"You've missed your water goal 3 days this week. Set a reminder every 2 hours to drink 300ml." },
+];
+
+// ─── STATE ──────────────────────────────────────────────────────────────────
+
+let calVal = 0, stepVal = 0, minsVal = 0, waterVal = 0;
+const CAL_TARGET = 2400, STEPS_TARGET = 10000, MINS_TARGET = 60, WATER_TARGET = 3.0;
+const CAL_SIM = 1780, STEPS_SIM = 8200, MINS_SIM = 47, WATER_SIM = 1.6;
+
+let ringMode = 'cal';
+let quoteIdx = 0;
+let notifIdx = 0;
+let suggIdx = 0;
+let chartsInited = false;
+let mainChart, donutChart, hrChart, distChart, sleepChart;
+let currentMode = 'weekly';
+
+let workoutActive = false;
+let workoutStart = null;
+let workoutTimer = null;
+let workoutType = 'Running';
+let workoutCals = 0;
+
+// ─── NAVIGATION ─────────────────────────────────────────────────────────────
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(l => {
+    if (l.textContent.toLowerCase().includes(id) ||
+       (id==='leaderboard' && l.textContent.toLowerCase().includes('community')) ||
+       (id==='premium' && l.textContent.includes('Pro'))) {
+      l.classList.add('active');
+    }
+  });
+  if (id === 'activity' && !chartsInited) { setTimeout(initCharts, 100); chartsInited = true; }
+  if (id === 'goals') { setTimeout(initGoals, 100); }
+  if (id === 'sleep') { initSleep(); }
+  if (id === 'leaderboard') { initLeaderboard(); }
+}
+
+// ─── SIMULATED STATS ────────────────────────────────────────────────────────
+
+function animateTo(start, end, dur, cb) {
+  const s = performance.now();
+  function step(now) {
+    const t = Math.min((now - s) / dur, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    cb(Math.round(start + (end - start) * ease));
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function initDashboard() {
+  setTimeout(() => {
+    // Calories
+    animateTo(0, CAL_SIM, 2000, v => {
+      calVal = v;
+      document.getElementById('stat-cal').textContent = v.toLocaleString();
+      document.getElementById('bar-cal').style.width = (v/CAL_TARGET*100) + '%';
+      if (ringMode === 'cal') updateRingDisplay();
+    });
+    // Steps
+    animateTo(0, STEPS_SIM, 2000, v => {
+      stepVal = v;
+      document.getElementById('stat-steps').textContent = v.toLocaleString();
+      document.getElementById('bar-steps').style.width = (v/STEPS_TARGET*100) + '%';
+    });
+    // Mins
+    animateTo(0, MINS_SIM, 2000, v => {
+      minsVal = v;
+      document.getElementById('stat-mins').textContent = v;
+      document.getElementById('bar-mins').style.width = (v/MINS_TARGET*100) + '%';
+    });
+    // Water
+    setTimeout(() => {
+      waterVal = WATER_SIM;
+    document.getElementById('stat-water').textContent = WATER_SIM.toFixed(1);
+
+      document.getElementById('bar-water').style.width = (WATER_SIM/WATER_TARGET*100) + '%';
+    }, 600);
+  }, 300);
+
+  // Start live sim
+  setInterval(() => {
+    calVal = Math.min(calVal + Math.random() * 3, CAL_TARGET);
+    stepVal = Math.min(stepVal + Math.floor(Math.random() * 8), STEPS_TARGET);
+    minsVal = Math.min(minsVal + (Math.random() > 0.7 ? 1 : 0), MINS_TARGET);
+    document.getElementById('stat-cal').textContent = Math.round(calVal).toLocaleString();
+    document.getElementById('bar-cal').style.width = (calVal/CAL_TARGET*100) + '%';
+    document.getElementById('stat-steps').textContent = Math.round(stepVal).toLocaleString();
+    document.getElementById('bar-steps').style.width = (stepVal/STEPS_TARGET*100) + '%';
+    document.getElementById('stat-mins').textContent = Math.round(minsVal);
+    if (ringMode === 'cal') updateRingDisplay();
+    updateMoodColor();
+  }, 3000);
+}
+
+function updateRingDisplay() {
+  const calPct = calVal / CAL_TARGET;
+  const stepPct = stepVal / STEPS_TARGET;
+  const calCirc = 2 * Math.PI * 130;
+  const stepCirc = 2 * Math.PI * 100;
+  document.getElementById('ring-cal').style.strokeDashoffset = calCirc * (1 - calPct);
+  document.getElementById('ring-steps').style.strokeDashoffset = stepCirc * (1 - stepPct);
+  if (ringMode === 'cal') {
+    document.getElementById('ring-num').textContent = Math.round(calVal).toLocaleString();
+    document.getElementById('ring-label').textContent = 'CALORIES BURNED';
+    document.getElementById('ring-sub').textContent = 'of 2,400 goal';
+  } else {
+    document.getElementById('ring-num').textContent = Math.round(stepVal).toLocaleString();
+    document.getElementById('ring-label').textContent = 'STEPS TODAY';
+    document.getElementById('ring-sub').textContent = 'of 10,000 goal';
+  }
+}
+
+function switchRing(mode) {
+  ringMode = mode;
+  document.querySelectorAll('.ring-dot').forEach((d,i) => d.classList.toggle('active', (i===0 && mode==='cal')||(i===1 && mode==='steps')));
+  updateRingDisplay();
+}
+
+// Mood color based on progress
+function updateMoodColor() {
+  const pct = calVal / CAL_TARGET;
+  const hue = Math.round(160 - pct * 80); // green → yellow/orange
+  document.documentElement.style.setProperty('--progress-hue', hue);
+  const r1 = `hsl(${hue},100%,55%)`;
+  document.querySelector('.orb1').style.background = r1;
+}
+
+// ─── QUOTES ─────────────────────────────────────────────────────────────────
+
+function rotateQuotes() {
+  const el = document.getElementById('quote-text');
+  const au = document.getElementById('quote-author');
+  setInterval(() => {
+    el.style.opacity = 0;
+    setTimeout(() => {
+      quoteIdx = (quoteIdx + 1) % quotes.length;
+      el.textContent = quotes[quoteIdx].text;
+      au.textContent = quotes[quoteIdx].author;
+      el.style.opacity = 1;
+    }, 500);
+  }, 6000);
+}
+
+// ─── CHARTS ─────────────────────────────────────────────────────────────────
+
+const chartDefaults = {
+  plugins: { legend: { labels: { color: 'rgba(240,244,248,0.6)', font: { family:'Outfit', size:12 } } } },
+  scales: {
+    x: { grid: { color:'rgba(255,255,255,0.04)' }, ticks: { color:'rgba(240,244,248,0.5)', font:{family:'Outfit',size:11} } },
+    y: { grid: { color:'rgba(255,255,255,0.04)' }, ticks: { color:'rgba(240,244,248,0.5)', font:{family:'Outfit',size:11} } }
+  }
+};
+
+function initCharts() {
+  const wLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const mLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  // Main bar+line chart
+  mainChart = new Chart(document.getElementById('chart-main'), {
+    data: {
+      labels: wLabels,
+      datasets: [
+        {
+          type:'bar', label:'Steps', data:[7200,8500,6300,9100,8200,11200,8800],
+          backgroundColor:'rgba(0,255,163,0.2)', borderColor:'rgba(0,255,163,0.6)',
+          borderWidth:1, borderRadius:6, yAxisID:'y'
+        },
+        {
+          type:'line', label:'Calories', data:[1600,1900,1400,2100,1780,2500,2050],
+          borderColor:'#00cfff', backgroundColor:'rgba(0,207,255,0.05)',
+          borderWidth:2.5, pointRadius:4, pointBackgroundColor:'#00cfff',
+          tension:0.4, fill:true, yAxisID:'y1'
+        }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend: { labels:{ color:'rgba(240,244,248,0.6)', font:{family:'Outfit',size:12} } },
+        tooltip:{ backgroundColor:'rgba(15,20,28,0.95)', titleColor:'#f0f4f8', bodyColor:'rgba(240,244,248,0.7)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:12 }
+      },
+      scales: {
+        x: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}} },
+        y: { grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}} },
+        y1: { position:'right', grid:{display:false}, ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}} }
+      },
+      animation:{ duration:1000, easing:'easeOutQuart' }
+    }
+  });
+
+  // Donut
+  donutChart = new Chart(document.getElementById('chart-donut'), {
+    type:'doughnut',
+    data: {
+      labels:['Running','Cycling','Strength','Yoga','Swimming'],
+      datasets:[{ data:[35,20,25,12,8], backgroundColor:['#00ffa3','#00cfff','#a855f7','#f59e0b','#ec4899'], borderWidth:0, hoverOffset:8 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, cutout:'70%',
+      plugins: { legend:{ position:'right', labels:{color:'rgba(240,244,248,0.6)',font:{family:'Outfit',size:12},boxWidth:12} },
+        tooltip:{ backgroundColor:'rgba(15,20,28,0.95)', titleColor:'#f0f4f8', bodyColor:'rgba(240,244,248,0.7)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:12 }
+      }
+    }
+  });
+
+  // Heart Rate zones
+  hrChart = new Chart(document.getElementById('chart-hr'), {
+    type:'bar',
+    data: {
+      labels:['Zone 1','Zone 2','Zone 3','Zone 4','Zone 5'],
+      datasets:[{
+        label:'Minutes', data:[18,32,24,14,8],
+        backgroundColor:['rgba(96,165,250,0.7)','rgba(52,211,153,0.7)','rgba(251,191,36,0.7)','rgba(251,113,133,0.7)','rgba(239,68,68,0.7)'],
+        borderRadius:8, borderWidth:0
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      plugins: { legend:{display:false},
+        tooltip:{ backgroundColor:'rgba(15,20,28,0.95)', titleColor:'#f0f4f8', bodyColor:'rgba(240,244,248,0.7)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:12 }
+      },
+      scales: {
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}},
+        y:{grid:{display:false},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}}
+      }
+    }
+  });
+
+  // Distance
+  distChart = new Chart(document.getElementById('chart-dist'), {
+    type:'line',
+    data: {
+      labels:mLabels,
+      datasets:[{
+        label:'Distance (km)', data:[38,42,35,51,47,62,58,71,64,55,48,0],
+        borderColor:'#a855f7', backgroundColor:'rgba(168,85,247,0.08)',
+        borderWidth:2.5, pointRadius:4, pointBackgroundColor:'#a855f7',
+        tension:0.4, fill:true
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false},
+        tooltip:{ backgroundColor:'rgba(15,20,28,0.95)', titleColor:'#f0f4f8', bodyColor:'rgba(240,244,248,0.7)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:12 }
+      },
+      scales: {
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}}
+      }
+    }
+  });
+}
+
+function switchChart(mode, el) {
+  document.querySelectorAll('.chart-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentMode = mode;
+  if (!mainChart) return;
+  const wData = { labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], steps:[7200,8500,6300,9100,8200,11200,8800], cals:[1600,1900,1400,2100,1780,2500,2050] };
+  const mData = { labels:['W1','W2','W3','W4'], steps:[51000,58000,47000,62000], cals:[11200,12800,10900,13700] };
+  const d = mode === 'weekly' ? wData : mData;
+  mainChart.data.labels = d.labels;
+  mainChart.data.datasets[0].data = d.steps;
+  mainChart.data.datasets[1].data = d.cals;
+  mainChart.update();
+}
+
+// ─── GOALS ──────────────────────────────────────────────────────────────────
+
+function initGoals() {
+  const grid = document.getElementById('goals-grid');
+  grid.innerHTML = '';
+  goals.forEach((g, i) => {
+    const card = document.createElement('div');
+    card.className = 'goal-card fade-in';
+    card.style.animationDelay = (i * 0.07) + 's';
+    card.draggable = true;
+    card.innerHTML = `
+      <div class="goal-badge badge-${g.badge}">${g.badgeText}</div>
+      <div class="goal-emoji">${g.emoji}</div>
+      <div class="goal-name">${g.name}</div>
+      <div class="goal-target">${g.target}</div>
+      <div class="goal-prog-bar"><div class="goal-prog-fill" style="background:${g.color};width:0%" id="gbar-${i}"></div></div>
+      <div class="goal-prog-label"><span id="gval-${i}">0%</span><span>${g.prog}% target</span></div>
+    `;
+    card.addEventListener('dragstart', e => { card.classList.add('dragging'); e.dataTransfer.setData('idx',i); });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    card.addEventListener('dragover', e => e.preventDefault());
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      const from = parseInt(e.dataTransfer.getData('idx'));
+      const to = i;
+      if (from !== to) {
+        const tmp = goals[from]; goals[from] = goals[to]; goals[to] = tmp;
+        initGoals();
+      }
+    });
+    grid.appendChild(card);
+    setTimeout(() => {
+      animateTo(0, g.prog, 1200, v => {
+        const el = document.getElementById('gbar-'+i);
+        const vl = document.getElementById('gval-'+i);
+        if (el) el.style.width = v + '%';
+        if (vl) vl.textContent = v + '%';
+      });
+    }, 200 + i * 80);
+  });
+
+  // Rotate suggestion
+  const s = suggestions[suggIdx % suggestions.length];
+  document.getElementById('suggestion-title').textContent = s.title;
+  document.getElementById('suggestion-text').textContent = s.text;
+  suggIdx++;
+}
+
+// ─── SLEEP ───────────────────────────────────────────────────────────────────
+
+function initSleep() {
+  // Moon cards
+  const mp = document.getElementById('moon-phases');
+  mp.innerHTML = '';
+  moonData.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'moon-card';
+    const qColor = m.q > 0.85 ? '#00ffa3' : m.q > 0.65 ? '#00cfff' : '#f59e0b';
+    const moonEmoji = m.q > 0.85 ? '🌕' : m.q > 0.65 ? '🌖' : '🌗';
+    div.innerHTML = `
+      <span class="moon-icon">${moonEmoji}</span>
+      <div class="moon-day">${m.day}</div>
+      <div class="moon-hrs">${m.hrs}h</div>
+      <div class="moon-quality" style="background:${qColor};opacity:${m.q}"></div>
+    `;
+    mp.appendChild(div);
+  });
+
+  // Sleep chart
+  if (sleepChart) { sleepChart.destroy(); sleepChart = null; }
+  const ctx = document.getElementById('chart-sleep');
+  sleepChart = new Chart(ctx, {
+    type:'bar',
+    data: {
+      labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets:[
+        { label:'Deep Sleep', data:[1.5,1.8,1.2,2.0,1.9,2.3,2.1], backgroundColor:'rgba(168,85,247,0.7)', borderRadius:6, stack:'s' },
+        { label:'REM Sleep', data:[1.8,2.1,1.5,2.3,2.0,2.5,2.2], backgroundColor:'rgba(0,207,255,0.5)', borderRadius:6, stack:'s' },
+        { label:'Light Sleep', data:[3.2,3.3,3.1,3.7,3.6,4.2,3.5], backgroundColor:'rgba(0,255,163,0.25)', borderRadius:6, stack:'s' },
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend:{ labels:{color:'rgba(240,244,248,0.6)',font:{family:'Outfit',size:12}} },
+        tooltip:{ backgroundColor:'rgba(15,20,28,0.95)', titleColor:'#f0f4f8', bodyColor:'rgba(240,244,248,0.7)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:12 }
+      },
+      scales: {
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(240,244,248,0.5)',font:{family:'Outfit',size:11}}},
+      }
+    }
+  });
+}
+
+// ─── LEADERBOARD ─────────────────────────────────────────────────────────────
+
+function initLeaderboard() {
+  renderLB();
+  renderFriends();
+  // Live refresh
+  if (!window._lbInterval) {
+    window._lbInterval = setInterval(() => {
+      leaderboardData.forEach(p => { if (!p.me) p.pts += Math.floor(Math.random()*30 - 5); });
+      leaderboardData.sort((a,b) => b.pts - a.pts);
+      renderLB();
+    }, 5000);
+  }
+  if (!window._friendInterval) {
+    let fi = 0;
+    window._friendInterval = setInterval(() => {
+      fi = (fi+1) % friendsData.length;
+      renderFriends(fi);
+    }, 4000);
+  }
+}
+
+const rankLabels = ['1st','2nd','3rd'];
+const rankClass = ['gold','silver','bronze'];
+
+function renderLB() {
+  const el = document.getElementById('lb-rows');
+  el.innerHTML = '';
+  leaderboardData.forEach((p,i) => {
+    const row = document.createElement('div');
+    row.className = 'lb-row' + (p.me ? ' me' : '');
+    const rankStr = i < 3 ? `<span class="lb-rank ${rankClass[i]}">${['🥇','🥈','🥉'][i]}</span>` : `<span class="lb-rank">#${i+1}</span>`;
+    row.innerHTML = `
+      ${rankStr}
+      <div class="lb-user">
+        <div class="lb-av" style="background:${p.color}22;color:${p.color}">${p.av}</div>
+        <div><div class="lb-name">${p.name}${p.me ? ' <span style="color:var(--accent);font-size:11px">(you)</span>' : ''}</div><div class="lb-loc">${p.loc}</div></div>
+      </div>
+      <div class="lb-score">
+        <div class="lb-pts" style="color:${p.me ? 'var(--accent)' : 'var(--text)'}">${p.pts.toLocaleString()}</div>
+        <div class="lb-pts-label">POINTS</div>
+      </div>
+    `;
+    el.appendChild(row);
+  });
+}
+
+function renderFriends(highlight = -1) {
+  const el = document.getElementById('friends-list');
+  el.innerHTML = '';
+  friendsData.forEach((f,i) => {
+    const item = document.createElement('div');
+    item.className = 'friend-item';
+    if (i === highlight) item.style.background = 'var(--surface2)';
+    item.innerHTML = `
+      <div class="friend-av" style="background:${f.color}22;color:${f.color}">
+        ${f.emoji}
+        <div class="friend-online ${f.online ? 'on' : 'off'}"></div>
+      </div>
+      <div>
+        <div class="friend-name">${f.name}</div>
+        <div class="friend-act">${f.act}</div>
+      </div>
+      <div class="friend-badge" style="background:${f.bcolor};color:${f.bcol}">${f.badge}</div>
+    `;
+    el.appendChild(item);
+  });
+}
+
+// ─── NOTIFICATIONS ───────────────────────────────────────────────────────────
+
+function showNotif(idx) {
+  const n = notifs[idx % notifs.length];
+  document.getElementById('notif-title').textContent = n.title;
+  document.getElementById('notif-msg').textContent = n.msg;
+  const popup = document.getElementById('notif-popup');
+  popup.classList.add('show');
+  setTimeout(() => popup.classList.remove('show'), 5000);
+}
+
+function closeNotif() { document.getElementById('notif-popup').classList.remove('show'); }
+
+function scheduleNotifs() {
+  const delays = [8000, 20000, 35000, 55000, 80000];
+  delays.forEach((d, i) => setTimeout(() => showNotif(i), d));
+  setInterval(() => { notifIdx = (notifIdx+1) % notifs.length; showNotif(notifIdx); }, 90000);
+}
+
+// ─── SYNC ────────────────────────────────────────────────────────────────────
+
+function startSync() {
+  const ol = document.getElementById('sync-overlay');
+  const fill = document.getElementById('sync-fill');
+  ol.classList.add('show');
+  fill.style.width = '0%';
+  const items = [1,2,3,4];
+  items.forEach(i => document.getElementById('si'+i).classList.remove('done'));
+
+  let prog = 0;
+  const iv = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 12, 100);
+    fill.style.width = prog + '%';
+    if (prog > 25) document.getElementById('si1').classList.add('done');
+    if (prog > 50) document.getElementById('si2').classList.add('done');
+    if (prog > 75) document.getElementById('si3').classList.add('done');
+    if (prog >= 100) {
+      document.getElementById('si4').classList.add('done');
+      clearInterval(iv);
+      setTimeout(() => {
+        ol.classList.remove('show');
+        showNotif(0);
+      }, 800);
+    }
+  }, 200);
+}
+
+// ─── WORKOUT ─────────────────────────────────────────────────────────────────
+
+function openWorkout() { document.getElementById('workout-modal').classList.add('show'); }
+function closeWorkout() { document.getElementById('workout-modal').classList.remove('show'); }
+
+function selectWorkout(el) {
+  document.querySelectorAll('.wt-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  workoutType = el.querySelector('.wt-name').textContent;
+}
+
+function confirmWorkout() {
+  closeWorkout();
+  workoutActive = true;
+  workoutStart = Date.now();
+  workoutCals = 0;
+  document.getElementById('active-workout-bar').classList.add('show');
+  document.getElementById('aw-type').textContent = workoutType;
+  workoutTimer = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - workoutStart) / 1000);
+    const m = String(Math.floor(elapsed/60)).padStart(2,'0');
+    const s = String(elapsed%60).padStart(2,'0');
+    document.getElementById('aw-timer').textContent = `${m}:${s}`;
+    workoutCals += 0.12;
+    document.getElementById('aw-cals').textContent = Math.round(workoutCals) + ' cal burned';
+  }, 1000);
+}
+
+function endWorkout() {
+  clearInterval(workoutTimer);
+  workoutActive = false;
+  document.getElementById('active-workout-bar').classList.remove('show');
+  calVal += workoutCals;
+  document.getElementById('stat-cal').textContent = Math.round(calVal).toLocaleString();
+  showNotif(2);
+}
+
+// ─── DAY/NIGHT AUTO MODE ─────────────────────────────────────────────────────
+
+function applyTimeTheme() {
+  const h = new Date().getHours();
+  // Already dark; for light mode simulate between 6am-8pm
+  if (h >= 6 && h < 20) {
+    // Slightly brighter orbs in "day"
+    document.querySelectorAll('.orb').forEach(o => o.style.opacity = '0.22');
+  } else {
+    document.querySelectorAll('.orb').forEach(o => o.style.opacity = '0.14');
+  }
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  initDashboard();
+  rotateQuotes();
+  scheduleNotifs();
+  applyTimeTheme();
+  // Animate ring on load
+  setTimeout(updateRingDisplay, 400);
+});
+</script>
+</body>
+</html>
